@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>file upload</title>
+  </head>
+  <body>
+    <div>
+      <form
+        action="http://localhost:3000/users/upload/local"
+        method="POST"
+        enctype="multipart/form-data"
+      >
+        <input type="file" name="file" />
+        <button type="submit">Upload</button>
+      </form>
+    </div>
+    <div>
+      <form
+        action="http://localhost:3000/users/profile/photo"
+        method="POST"
+        enctype="multipart/form-data"
+      >
+        <label for="profilePhoto">Choose Profile Photo</label>
+        <input type="file" name="file" id="profilePhoto" accept="image/*" />
+
+        <button type="submit">Upload Profile Photo</button>
+      </form>
+    </div>
+  </body>
+</html>

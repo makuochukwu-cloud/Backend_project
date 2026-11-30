@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Multiple Image Upload</title>
+  </head>
+  <body>
+    <h2>Upload Multiple Images</h2>
+
+    <form
+      action="http://localhost:3000/users/upload/multiple"
+      method="POST"
+      enctype="multipart/form-data"
+    >
+      <input type="file" name="files" accept="image/*" multiple required />
+
+      <button type="submit">Upload Images</button>
+    </form>
+  </body>
+</html>
