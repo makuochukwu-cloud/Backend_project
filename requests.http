@@ -1,0 +1,306 @@
+# Orders API - request collection
+# Works with the REST Client extension in VS Code ("Send Request" above each ###).
+# Run the requests top to bottom. Paste values into the variables below as you go.
+
+@baseUrl = https://backendproject-production-88780d87.up.railway.app
+# For local testing use: @baseUrl = http://localhost:3000
+
+# Filled in from login (copy only the token value, no quotes)
+@token = PASTE_TOKEN_AFTER_LOGIN
+# Only needed for the admin requests: a token for a user whose role is "admin"
+@adminToken = PASTE_ADMIN_TOKEN
+
+# Filled in from the cars you create/list
+@carId = PASTE_CAR_ID
+@carId2 = PASTE_SECOND_CAR_ID
+
+# Filled in from the order and payment responses
+@orderId = PASTE_ORDER_ID
+@reference = PASTE_PAYMENT_REFERENCE
+
+# NOTE: the auth header format for this API is "usertoken <token>", not "Bearer".
+
+
+################################################################
+# 1. USERS
+################################################################
+
+### 1.1 Register (change email and phoneNo if they are already taken)
+POST {{baseUrl}}/users/register
+Content-Type: application/json
+
+{
+  "email": "demo.user@example.com",
+  "password": "DemoPass123!",
+  "phoneNo": "+2348012345600",
+  "address": "Lagos, Nigeria",
+  "gender": "Prefer not to say",
+  "age": 25,
+  "relationshipStatus": "Single"
+}
+
+### 1.2 Log in -> copy the token from the response into @token above
+POST {{baseUrl}}/users/login
+Content-Type: application/json
+
+{
+  "email": "demo.user@example.com",
+  "password": "DemoPass123!"
+}
+
+### 1.3 Get my profile
+GET {{baseUrl}}/users/me
+Authorization: usertoken {{token}}
+
+### 1.4 Admin-only route with a normal user (expect 403 "Admin access required")
+GET {{baseUrl}}/users/admin-only
+Authorization: usertoken {{token}}
+
+### 1.5 Add a credit card (test data only)
+POST {{baseUrl}}/users/credit-card
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "cardHolder": "John Doe",
+  "last4": "4242",
+  "expiryDate": "05/27"
+}
+
+### 1.6 Get the saved credit card
+GET {{baseUrl}}/users/credit-card
+Authorization: usertoken {{token}}
+
+### 1.7 Update profile photo (put a .jpg or .png next to this file and adjust the name)
+PATCH {{baseUrl}}/users/profile/photo
+Authorization: usertoken {{token}}
+Content-Type: multipart/form-data; boundary=MyBoundary
+
+--MyBoundary
+Content-Disposition: form-data; name="file"; filename="profile.jpg"
+Content-Type: image/jpeg
+
+< ./profile.jpg
+--MyBoundary--
+
+
+################################################################
+# 2. CARS
+################################################################
+
+### 2.1 Get all cars -> copy two _id values into @carId and @carId2
+GET {{baseUrl}}/cars
+
+### 2.2 Get one car
+GET {{baseUrl}}/cars/{{carId}}
+
+### 2.3 Search cars by brand
+GET {{baseUrl}}/cars/search?brand=Mercedes
+
+### 2.4 Create car 1 (copy the new _id if you want to use it as @carId)
+POST {{baseUrl}}/cars
+Content-Type: application/json
+
+{
+  "brand": "Mercedes",
+  "_model": "Gla",
+  "year": 2022,
+  "edition": "LE",
+  "bodyStyle": "Sedan",
+  "engineType": "Inline-4",
+  "fuelType": "Gasoline",
+  "transmission": "Automatic",
+  "drivetrain": "FWD",
+  "interiorColor": "Black",
+  "mileage": 25000,
+  "price": 22000,
+  "horsepower": 169,
+  "seats": 5,
+  "hasSunroof": false,
+  "hasBluetooth": true,
+  "hasWarranty": true
+}
+
+### 2.5 Create car 2
+POST {{baseUrl}}/cars
+Content-Type: application/json
+
+{
+  "brand": "Honda",
+  "_model": "Civic",
+  "year": 2023,
+  "edition": "Sport",
+  "bodyStyle": "Sedan",
+  "engineType": "Inline-4",
+  "fuelType": "Gasoline",
+  "transmission": "CVT",
+  "drivetrain": "FWD",
+  "interiorColor": "Gray",
+  "mileage": 18000,
+  "price": 24500,
+  "horsepower": 158,
+  "seats": 5,
+  "hasSunroof": true,
+  "hasBluetooth": true,
+  "hasWarranty": false
+}
+
+### 2.6 Update a car (this changes the details of @carId2)
+PUT {{baseUrl}}/cars/{{carId2}}
+Content-Type: application/json
+
+{
+  "brand": "Mercedes-Benz",
+  "_model": "CLE 300 Coupe",
+  "year": 2024,
+  "edition": "AMG Line",
+  "bodyStyle": "Coupe",
+  "engineType": "2.0L Inline-4 Turbo",
+  "fuelType": "Gasoline",
+  "transmission": "9-speed Automatic",
+  "drivetrain": "RWD",
+  "interiorColor": "Black",
+  "mileage": 12000,
+  "price": 58000,
+  "horsepower": 255,
+  "seats": 4,
+  "hasSunroof": true,
+  "hasBluetooth": true,
+  "hasWarranty": true
+}
+
+
+################################################################
+# 3. ORDERS AND PAYMENT (happy path, run in order)
+################################################################
+
+### 3.1 Create an order -> copy the order's top-level _id into @orderId
+### (the prices come from the database, never from this request)
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "items": [
+    { "carId": "{{carId}}", "quantity": 2 },
+    { "carId": "{{carId2}}", "quantity": 1 }
+  ]
+}
+
+### 3.2 List my orders (newest first)
+GET {{baseUrl}}/orders
+Authorization: usertoken {{token}}
+
+### 3.3 Get one order (status should be CREATED)
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: usertoken {{token}}
+
+### 3.4 Start payment -> copy "reference" into @reference, then open
+### "authorizationUrl" in a browser and pay with the Paystack test card:
+### 4084 0840 8408 4081, any future expiry, CVV 408
+POST {{baseUrl}}/orders/{{orderId}}/pay
+Authorization: usertoken {{token}}
+
+### 3.5 Check the order again (status should be PAID with a paidAt date)
+### The webhook usually updates it within a few seconds
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: usertoken {{token}}
+
+### 3.6 Verify the payment manually (backup to the webhook, safe to repeat)
+GET {{baseUrl}}/orders/verify/{{reference}}
+Authorization: usertoken {{token}}
+
+### 3.7 Try to pay an already paid order (expect 400 "Order cannot be paid")
+POST {{baseUrl}}/orders/{{orderId}}/pay
+Authorization: usertoken {{token}}
+
+
+################################################################
+# 4. ERROR CASES (each one should be rejected)
+################################################################
+
+### 4.1 No token (expect 401 "No JWT provided")
+POST {{baseUrl}}/orders
+Content-Type: application/json
+
+{
+  "items": [{ "carId": "{{carId}}", "quantity": 1 }]
+}
+
+### 4.2 Empty cart (expect 400 "Cart is Empty")
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "items": []
+}
+
+### 4.3 Quantity 0 (expect 400 "Quantity must be a whole number of at least 1")
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "items": [{ "carId": "{{carId}}", "quantity": 0 }]
+}
+
+### 4.4 Quantity 1.5 (expect the same 400 message)
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "items": [{ "carId": "{{carId}}", "quantity": 1.5 }]
+}
+
+### 4.5 Car that does not exist (expect 400 "One or more Cars not found")
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "items": [{ "carId": "000000000000000000000000", "quantity": 1 }]
+}
+
+### 4.6 Malformed car id (expect 400 "Invalid car id")
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Authorization: usertoken {{token}}
+
+{
+  "items": [{ "carId": "hello", "quantity": 1 }]
+}
+
+### 4.7 Someone else's or a missing order (expect 404 "Order not found")
+GET {{baseUrl}}/orders/000000000000000000000000
+Authorization: usertoken {{token}}
+
+
+################################################################
+# 5. ADMIN ROUTES (need a user whose role is "admin")
+################################################################
+
+### 5.1 With a normal user's token (expect 403 "Admin access required")
+GET {{baseUrl}}/orders/admin/all?limit=10&skip=0
+Authorization: usertoken {{token}}
+
+### 5.2 All orders, paginated (limit is capped at 100)
+GET {{baseUrl}}/orders/admin/all?limit=10&skip=0
+Authorization: usertoken {{adminToken}}
+
+### 5.3 Orders placed on one day (format YYYY-MM-DD)
+GET {{baseUrl}}/orders/admin/date/2026-11-30
+Authorization: usertoken {{adminToken}}
+
+### 5.4 Badly formatted date (expect 400 "Invalid date, use YYYY-MM-DD")
+GET {{baseUrl}}/orders/admin/date/hello
+Authorization: usertoken {{adminToken}}
+
+
+################################################################
+# 6. CLEAN UP (optional, run last)
+################################################################
+
+### 6.1 Delete a car (replace the id with a car you created only for this test)
+DELETE {{baseUrl}}/cars/PASTE_A_THROWAWAY_CAR_ID
