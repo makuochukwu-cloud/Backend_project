@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Showroom</title>
+<style>
+:root{--bg:#f1f3f2;--sf:#fff;--ink:#0e1d1a;--mu:#5a6b66;--ln:#d8dfdc;--ac:#0f6b57;--er:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+h2,h3,.brand,.pr{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:600}
+h2{font-size:28px;margin:0 0 16px}h3{font-size:19px;margin:28px 0 8px}
+a{color:var(--ac)}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 24px;background:var(--sf);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+.brand{font-size:24px;text-decoration:none;color:var(--ink)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+nav a{padding:6px 10px;border-radius:6px;color:var(--ink);text-decoration:none}
+nav a.on{background:var(--ink);color:#fff}
+#side{display:flex;gap:12px;align-items:center}
+main{max-width:1060px;margin:0 auto;padding:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0}.card p{margin:0}
+.pr{font-size:21px;font-variant-numeric:tabular-nums}
+.ft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto}
+.mu{color:var(--mu)}.err{color:var(--er)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.fm{display:grid;gap:12px;max-width:420px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mu);text-transform:capitalize}
+label.ck{display:flex;gap:8px;align-items:center;text-transform:none}
+input{padding:9px 10px;border:1px solid var(--ln);border-radius:6px;font:inherit;background:#fff;color:var(--ink)}
+.b{display:inline-block;background:var(--ac);color:#fff;border:1px solid var(--ac);padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit;text-decoration:none}
+.b.g{background:none;color:var(--ink);border-color:var(--ln)}
+.b.d{background:var(--er);border-color:var(--er)}
+.row{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--ln)}
+a.lk{color:inherit;text-decoration:none}a.lk:hover{background:#e8ece9}
+.chip{padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.CREATED{background:#f6e3d3;color:#7a3711}.PAID{background:#d6ece5;color:#0a4a3b}.REJECTED,.CANCELLED{background:#f6d9d6;color:#7d1a14}
+.av{width:84px;height:84px;object-fit:cover;border-radius:50%}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.show{opacity:1}#toast.bad{background:var(--er)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="#/cars">Showroom</a><nav></nav><div id="side"></div></header>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),A=()=>$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'₦'+Number(n||0).toLocaleString();
+const sget=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const sset=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}};
+let token=sget('t')||'',cart=JSON.parse(sget('c')||'[]'),q='',adm={skip:0,date:''},timer;
+const user=()=>{try{return JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch{return null}};
+const isAdmin=()=>user()?.role==='admin';
+const chip=s=>`<span class="chip ${esc(s)}">${esc(s)}</span>`;
+const inp=(n,l,t='text',v='')=>`<label>${esc(l)}<input name="${n}" type="${t}" value="${esc(v)}" required></label>`;
+const lab=n=>n.replace(/^_/,'').replace(/([A-Z])/g,' $1').toLowerCase();
+const findJwt=o=>{for(const v of Object.values(o||{})){if(typeof v==='string'&&v.startsWith('eyJ'))return v;if(v&&typeof v==='object'){const r=findJwt(v);if(r)return r}}};
+const list=(d,k)=>Array.isArray(d)?d:d?.[k]||[];
+const CF=[['brand','t'],['_model','t'],['year','n'],['edition','t'],['bodyStyle','t'],['engineType','t'],['fuelType','t'],['transmission','t'],['drivetrain','t'],['interiorColor','t'],['mileage','n'],['price','n'],['horsepower','n'],['seats','n'],['hasSunroof','b'],['hasBluetooth','b'],['hasWarranty','b']];
+
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad show':'show';clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='',3500)}
+async function api(p,o={}){
+  const h={};if(token)h.Authorization='usertoken '+token;if(o.body)h['Content-Type']='application/json';
+  const r=await fetch(p,{method:o.method||'GET',headers:h,body:o.form||(o.body?JSON.stringify(o.body):undefined)});
+  const t=await r.text();let d;try{d=JSON.parse(t)}catch{d=t}
+  if(!r.ok)throw Error((d&&d.message)||'Request failed ('+r.status+')');return d}
+const save=()=>{sset('c',JSON.stringify(cart));nav()};
+function logout(){token='';sset('t',null);nav();location.hash='#/login'}
+const need=()=>token||(location.hash='#/login',false);
+
+function nav(){
+  const h=location.hash||'#/cars',L=[['#/cars','Cars']];
+  if(token)L.push(['#/orders','My orders'],['#/account','Account']);
+  if(isAdmin())L.push(['#/admin','Admin']);
+  $('nav').innerHTML=L.map(([a,t])=>`<a href="${a}" class="${h.startsWith(a)?'on':''}">${t}</a>`).join('');
+  $('#side').innerHTML=`<a href="#/cart">Cart (${cart.reduce((n,i)=>n+i.qty,0)})</a>`+(token?'<button class="b g" id="out">Log out</button>':'<a href="#/login">Log in</a><a href="#/register">Register</a>')}
+
+async function render(){
+  clearInterval(timer);const [,v='cars',arg]=(location.hash||'#/cars').split('/');nav();
+  try{await ({cars,cart:cartV,orders,order,account,login,register,admin,car:carForm}[v]||cars)(arg)}
+  catch(e){A().innerHTML=`<p class="err">${esc(e.message)}</p>`;if(/JWT|User not found/i.test(e.message))logout()}}
+
+async function cars(){
+  A().innerHTML=`<h2>Cars</h2><form id="sf" class="bar"><input name="q" placeholder="Search by brand" value="${esc(q)}"><button class="b">Search</button>${isAdmin()?'<a class="b g" href="#/car">Add car</a>':''}</form><div id="cl" class="grid">Loading…</div>`;
+  const l=list(await api(q?'/cars/search?brand='+encodeURIComponent(q):'/cars'),'cars');
+  $('#cl').innerHTML=l.length?l.map(c=>`<article class="card"><h3>${esc(c.brand)} ${esc(c._model)}</h3>
+    <p class="mu">${esc(c.year)} ${esc(c.edition)}, ${esc(c.bodyStyle)}</p>
+    <p>${esc(c.engineType)}, ${esc(c.horsepower)} hp, ${esc(c.transmission)}, ${esc(c.drivetrain)}<br>${esc(c.fuelType)}, ${esc(c.seats)} seats, mileage ${Number(c.mileage||0).toLocaleString()}</p>
+    <div class="ft"><span class="pr">${money(c.price)}</span><button class="b" data-act="add" data-id="${esc(c._id)}" data-l="${esc(c.brand+' '+c._model)}" data-p="${Number(c.price)}">Add to cart</button></div>
+    ${isAdmin()?`<div class="ft"><a class="b g" href="#/car/${esc(c._id)}">Edit</a><button class="b d" data-act="delcar" data-id="${esc(c._id)}">Delete</button></div>`:''}</article>`).join(''):'<p>No cars found.</p>'}
+
+function cartV(){
+  const tot=cart.reduce((s,i)=>s+i.p*i.qty,0);
+  A().innerHTML='<h2>Cart</h2>'+(cart.length?cart.map((i,x)=>`<div class="row"><span>${esc(i.l)}</span><span><button class="b g" data-act="dec" data-x="${x}" aria-label="Fewer">-</button> ${i.qty} <button class="b g" data-act="inc" data-x="${x}" aria-label="More">+</button></span><span>${money(i.p*i.qty)}</span><button class="b g" data-act="rm" data-x="${x}">Remove</button></div>`).join('')
+    +`<div class="row"><strong>Total</strong><strong>${money(tot)}</strong></div><button class="b" data-act="place">Place order</button>`:'<p>Your cart is empty. <a href="#/cars">Browse cars</a>.</p>')}
+
+async function orders(){
+  if(!need())return;const l=list(await api('/orders'),'orders');
+  A().innerHTML='<h2>My orders</h2>'+(l.length?l.map(o=>`<a class="row lk" href="#/order/${esc(o._id)}"><span>${new Date(o.createdAt).toLocaleString()}</span><span>${o.items.length} item(s)</span><strong>${money(o.totalPrice)}</strong>${chip(o.status)}</a>`).join(''):'<p>No orders yet. <a href="#/cars">Browse cars</a>.</p>')}
+
+async function order(id){
+  if(!need())return;const o=await api('/orders/'+encodeURIComponent(id));
+  A().innerHTML=`<h2>Order</h2><p class="mu">${esc(o._id)}, placed ${new Date(o.createdAt).toLocaleString()} ${chip(o.status)}</p>`
+    +o.items.map(i=>`<div class="row"><span>${esc(i.car&&i.car.brand?i.car.brand+' '+i.car._model:i.car)}</span><span>${i.quantity} x ${money(i.unitPrice)}</span><span>${money(i.quantity*i.unitPrice)}</span></div>`).join('')
+    +`<div class="row"><strong>Total</strong><strong>${money(o.totalPrice)}</strong></div>`
+    +(o.paidAt?`<p>Paid ${new Date(o.paidAt).toLocaleString()}</p>`:'')
+    +(o.status==='CREATED'?`<div class="bar"><button class="b" data-act="pay" data-id="${esc(o._id)}">Pay now</button>${o.paystackReference?`<button class="b g" data-act="chk" data-r="${esc(o.paystackReference)}">Check payment</button>`:''}</div><div id="pl"></div>`:'');
+  if(o.status==='CREATED'&&o.paystackReference)poll(id)}
+function poll(id,n=0){clearInterval(timer);timer=setInterval(async()=>{try{const o=await api('/orders/'+id);if(o.status!=='CREATED'){clearInterval(timer);toast('Payment confirmed');render()}else if(++n>30)clearInterval(timer)}catch{}},4000)}
+
+async function account(){
+  if(!need())return;
+  const [r,c]=await Promise.all([api('/users/me'),api('/users/credit-card').catch(()=>null)]),u=r.user||r,p=u.profilePhoto,hide=['password','_id','__v','CreditCard','profilePhoto','createdAt','updatedAt'];
+  A().innerHTML=`<h2>Account</h2><div class="card">${p?`<img class="av" alt="Your profile photo" src="${esc(/^https?:/.test(p)?p:'/'+String(p).replace(/^\/+/,''))}">`:''}`
+    +Object.entries(u).filter(([k])=>!hide.includes(k)).map(([k,v])=>`<div class="row"><span class="mu">${esc(lab(k))}</span><span>${esc(v)}</span></div>`).join('')+'</div>'
+    +'<h3>Profile photo</h3><form id="pf" class="bar"><input type="file" name="file" accept="image/jpeg,image/png" required><button class="b">Upload photo</button></form>'
+    +'<h3>Payment card</h3>'+(c&&c.last4?`<p>${esc(c.cardHolder)}, card ending ${esc(c.last4)}, expires ${esc(c.expiryDate)}</p>`:'<p class="mu">No card saved yet.</p>')
+    +`<form id="cf" class="fm">${inp('cardHolder','Name on card')}${inp('last4','Last 4 digits')}${inp('expiryDate','Expiry (MM/YY)')}<button class="b">Save card</button></form>`}
+
+function login(){A().innerHTML=`<h2>Log in</h2><form id="lf" class="fm">${inp('email','Email','email')}${inp('password','Password','password')}<button class="b">Log in</button><p class="mu">New here? <a href="#/register">Create an account</a></p></form>`}
+function register(){A().innerHTML=`<h2>Create an account</h2><form id="rf" class="fm">${inp('email','Email','email')}${inp('password','Password','password')}${inp('phoneNo','Phone number')}${inp('address','Address')}${inp('gender','Gender','text','Prefer not to say')}${inp('age','Age','number')}${inp('relationshipStatus','Relationship status','text','Single')}<button class="b">Create account</button></form>`}
+
+async function admin(){
+  if(!isAdmin()){A().innerHTML='<p class="err">This page is for admins. Your account needs the admin role.</p>';return}
+  const l=list(await api(adm.date?'/orders/admin/date/'+adm.date:`/orders/admin/all?limit=10&skip=${adm.skip}`),'orders');
+  A().innerHTML=`<h2>All orders</h2><div class="bar"><form id="df" class="bar"><input type="date" name="date" value="${esc(adm.date)}" required><button class="b g">Filter by date</button></form>${adm.date?'<button class="b g" data-act="allo">Show all</button>':'<button class="b g" data-act="prev">Previous</button><button class="b g" data-act="next">Next</button>'}<a class="b" href="#/car">Add car</a></div>`
+    +(l.length?l.map(o=>`<div class="row"><span>${new Date(o.createdAt).toLocaleString()}</span><span class="mu">user ${esc(o.user)}</span><span>${o.items.length} item(s)</span><strong>${money(o.totalPrice)}</strong>${chip(o.status)}</div>`).join(''):'<p>No orders here.</p>')}
+
+async function carForm(id){
+  if(!isAdmin()){A().innerHTML='<p class="err">This page is for admins.</p>';return}
+  const r=id?await api('/cars/'+encodeURIComponent(id)):{},k=r.car||r;
+  A().innerHTML=`<h2>${id?'Edit':'Add'} car</h2><form id="carf" data-id="${esc(id||'')}" class="fm">${CF.map(([n,t])=>t==='b'?`<label class="ck"><input type="checkbox" name="${n}" ${k[n]?'checked':''}> ${esc(lab(n))}</label>`:inp(n,lab(n),t==='n'?'number':'text',k[n]??'')).join('')}<button class="b">Save car</button></form>`}
+
+document.addEventListener('click',async e=>{
+  if(e.target.id==='out')return logout();
+  const b=e.target.closest('[data-act]');if(!b)return;const d=b.dataset;
+  try{await ({
+    add(){const i=cart.find(x=>x.id===d.id);i?i.qty++:cart.push({id:d.id,l:d.l,p:+d.p,qty:1});save();toast('Added to cart')},
+    inc(){cart[d.x].qty++;save();cartV()},
+    dec(){if(--cart[d.x].qty<1)cart.splice(d.x,1);save();cartV()},
+    rm(){cart.splice(d.x,1);save();cartV()},
+    async place(){
+      if(!token){toast('Log in to place your order',1);location.hash='#/login';return}
+      const o=await api('/orders',{method:'POST',body:{items:cart.map(i=>({carId:i.id,quantity:i.qty}))}});
+      cart=[];save();location.hash='#/order/'+o._id},
+    async pay(){
+      const r=await api(`/orders/${d.id}/pay`,{method:'POST'});
+      if(!/^https:\/\//.test(r.authorizationUrl))throw Error('No payment link was returned');
+      $('#pl').innerHTML=`<p>Your payment page is ready.</p><a class="b" target="_blank" rel="noopener" href="${esc(r.authorizationUrl)}">Open Paystack checkout</a>`;poll(d.id)},
+    async chk(){await api('/orders/verify/'+encodeURIComponent(d.r));toast('Payment confirmed');render()},
+    async delcar(){if(!confirm('Delete this car?'))return;await api('/cars/'+d.id,{method:'DELETE'});toast('Car deleted');render()},
+    prev(){adm.skip=Math.max(0,adm.skip-10);render()},
+    next(){adm.skip+=10;render()},
+    allo(){adm.date='';adm.skip=0;render()}
+  })[d.act]()}catch(x){toast(x.message,1)}});
+
+document.addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,fd=new FormData(f),o=Object.fromEntries(fd);
+  try{
+    if(f.id==='sf'){q=o.q.trim();render()}
+    if(f.id==='df'){adm.date=o.date;render()}
+    if(f.id==='lf'){
+      const r=await api('/users/login',{method:'POST',body:o});token=r.token||r.accessToken||r.jwt||findJwt(r)||'';
+      if(!token)throw Error('Logged in, but the server returned no token');sset('t',token);location.hash='#/cars';render()}
+    if(f.id==='rf'){o.age=+o.age;await api('/users/register',{method:'POST',body:o});toast('Account created. Log in to continue.');location.hash='#/login'}
+    if(f.id==='cf'){await api('/users/credit-card',{method:'POST',body:o});toast('Card saved');render()}
+    if(f.id==='pf'){await api('/users/profile/photo',{method:'PATCH',form:fd});toast('Photo updated');render()}
+    if(f.id==='carf'){
+      const b={};CF.forEach(([n,t])=>b[n]=t==='b'?f.elements[n].checked:t==='n'?+o[n]:o[n]);
+      const id=f.dataset.id;await api(id?'/cars/'+id:'/cars',{method:id?'PUT':'POST',body:b});toast('Car saved');location.hash='#/cars'}
+  }catch(x){toast(x.message,1)}});
+
+addEventListener('hashchange',render);render();
+</script>
+</body>
+</html>

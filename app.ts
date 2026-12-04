@@ -6,20 +6,24 @@ import userRouter from "./router/user.router.js";
 import orderRouter from "./router/order.router.js";
 import fs from "fs";
 import { paystackWebhook } from "./controllers/order.controller.js";
+import cors from "cors";
 
 dotenv.config();
-
 const app = express();
+
+app.use(cors()); // allows browsers on any website to call this API
+
 app.post(
   "/webhooks/paystack",
   express.raw({ type: "application/json" }),
   paystackWebhook,
-);// must stay above express.json()
+); // must stay above express.json()
 
 app.use(express.json()); // parses incoming JSON
 app.use("/cars", carRouter); // registers the car routes
 app.use("/users", userRouter); // registers user routes
 app.use("/uploads", express.static("uploads"));
+app.use(express.static("public"));
 app.use("/orders", orderRouter); //registers order routes
 
 const DB_USERNAME = process.env.DB_USERNAME;
